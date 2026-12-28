@@ -111,7 +111,7 @@ extern "C" {
  * reaches the command, as the GPU reads a list GX_CMD_CALL_DL names when it reaches it, so the game
  * keeps the list unchanged until it has been drawn, as GX requires.
  */
-#define GX_AURORA_CALL_DISPLAY_LIST 0x0042
+#define GX_AURORA_CALL_DISPLAY_LIST 0x0046
 
 /**
  * Begins recording a frame, as written by Aurora at the frame's start. Must be followed by a u8 frame slot, a u8

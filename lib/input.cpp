@@ -413,9 +413,10 @@ bool controller_has_rumble(Uint32 instance) noexcept {
 
 void controller_rumble(uint32_t instance, uint16_t low_freq_intensity, uint16_t high_freq_intensity,
                        uint16_t duration_ms) noexcept {
-  if (auto it = g_GameControllers.find(instance); it != g_GameControllers.end()) {
-    SDL_RumbleGamepad(it->second.m_controller, low_freq_intensity, high_freq_intensity, duration_ms);
-  }
+  static_cast<void>(instance);
+  static_cast<void>(low_freq_intensity);
+  static_cast<void>(high_freq_intensity);
+  static_cast<void>(duration_ms);
 }
 
 void get_device_rumble_intensity(uint16_t* low_freq_intensity, uint16_t* high_freq_intensity) noexcept {

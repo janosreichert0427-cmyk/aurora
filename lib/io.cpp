@@ -226,7 +226,7 @@ bool AtomicFileWriter::commit() noexcept {
     return false;
   }
 
-  if (!SDL_RenamePath(m_temporaryPath.c_str(), m_targetPath.c_str())) {
+  if (!m_temporaryPath.empty() && !SDL_RenamePath(m_temporaryPath.c_str(), m_targetPath.c_str())) {
     const std::string error{SDL_GetError()};
     discard();
     restore_error(error);
@@ -248,6 +248,32 @@ AtomicFileWriter open_atomic_file(const std::filesystem::path& path, AtomicFileM
 
     const auto targetPath = fs_path_to_string(path);
     Stream stream;
+#ifdef __XSDK__
+    // FATX on a USB stick makes the copy-and-rename dance far too slow for the game card, so write in place.
+    if (mode == AtomicFileMode::Truncate) {
+      stream = open_file(path, "wb");
+    } else {
+      std::error_code ec;
+      const bool exists = std::filesystem::exists(path, ec);
+      if (ec) {
+        const std::string error = ec.message();
+        SDL_SetError("Failed to inspect destination: %s", error.c_str());
+        return {};
+      }
+      if (exists) {
+        stream = open_file(path, "r+b");
+      } else if (mode == AtomicFileMode::UpdateExisting) {
+        SDL_SetError("Destination does not exist");
+        return {};
+      } else {
+        stream = open_file(path, "wb");
+      }
+    }
+    if (!stream) {
+      return {};
+    }
+    return AtomicFileWriter{std::move(stream), std::string{}, targetPath};
+#endif
     std::string temporaryPath;
     for (uint32_t attempt = 0; attempt < 32 && !stream; ++attempt) {
       const uint64_t suffix = (static_cast<uint64_t>(SDL_rand_bits()) << 32) ^

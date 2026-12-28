@@ -232,7 +232,7 @@ FrameEnding end_frame(imgui::DrawData overlay, std::string capturePath) {
 #ifdef AURORA_RMLUI_DRAWS
   const bool close = !rmlui::is_initialized();
 #else
-#ifdef AURORA_ENABLE_RMLUI
+#if defined(AURORA_ENABLE_RMLUI) && !defined(__XSDK__)
   // RmlUi records what it draws, for a backend that draws it with the frame.
   rmlui::update(ending.ui);
 #endif

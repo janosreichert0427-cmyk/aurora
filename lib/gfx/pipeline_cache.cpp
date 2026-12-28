@@ -719,6 +719,10 @@ static void seed_pipeline_cache() {
 }
 
 static bool prepare_pipeline_cache_db() {
+#ifdef __XSDK__
+  // sqlite has no writable VFS on the Xbox; pipelines are compiled fresh on each run.
+  return false;
+#endif
   if (g_pipelineCacheBroken) {
     return false;
   }

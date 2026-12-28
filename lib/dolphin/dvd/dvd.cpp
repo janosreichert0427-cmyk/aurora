@@ -24,6 +24,7 @@
 #include "dvd.hpp"
 
 #include "../../internal.hpp"
+#include "../../thread.hpp"
 
 using namespace aurora::dvd::impl;
 
@@ -380,7 +381,7 @@ public:
     m_doneCv.notify_all();
   }
 
-  void enqueue(DVDCommandBlock* block, CommandDataBase* handle) {
+  void enqueue(DVDCommandBlock* block, CommandDataBase* handle, s32 prio = 2) {
     bool executeNow = false;
     {
       std::lock_guard lk(m_mutex);
@@ -388,7 +389,12 @@ public:
         executeNow = true;
       } else {
         atomic_store_release(block->state, DVD_STATE_WAITING);
-        m_queue.push_back({block, handle});
+        // Lower priority numbers go first, so audio stream refills overtake bulk reads; equal priorities stay FIFO.
+        auto it = m_queue.begin();
+        while (it != m_queue.end() && it->prio <= prio) {
+          ++it;
+        }
+        m_queue.insert(it, {block, handle, prio});
       }
     }
     if (executeNow) {
@@ -485,6 +491,7 @@ public:
 
 private:
   void run() {
+    aurora::thread::set_current({.name = "Aurora DVD worker"});
 #ifdef TRACY_ENABLE
     tracy::SetThreadName("Aurora DVD worker");
 #endif
@@ -495,7 +502,8 @@ private:
       if (m_shutdown) {
         return;
       }
-      const auto [block, handle] = m_queue.front();
+      const auto [block, handle, prio] = m_queue.front();
+      (void)prio;
       m_queue.pop_front();
       m_activeBlock = block;
       atomic_store_release(block->state, DVD_STATE_BUSY);
@@ -596,6 +604,7 @@ private:
   struct Command {
     DVDCommandBlock* block;
     CommandDataBase* handle;
+    s32 prio;
   };
   std::deque<Command> m_queue;
   DVDCommandBlock* m_activeBlock = nullptr;
@@ -731,7 +740,6 @@ const u8* DVDGetDOLLocation(s32* out_size) {
 
 static int DVDReadAbsAsyncPrioInternal(DVDCommandBlock* block, u32 command, void* addr, s32 length, s32 offset,
                                        DVDCBCallback callback, s32 prio, CommandDataBase* handle) {
-  (void)prio;
   ASSERTMSGLINE(0x780, block, "DVDReadAbsAsync(): null pointer is specified to command block address.");
   ASSERTMSGLINE(0x781, addr, "DVDReadAbsAsync(): null pointer is specified to addr.");
   ASSERTMSGLINE(0x789, length >= 0, "DVD read: negative value was specified to length of the read\n");
@@ -739,7 +747,7 @@ static int DVDReadAbsAsyncPrioInternal(DVDCommandBlock* block, u32 command, void
                 "DVDReadAbsAsync(): command block is used for processing previous request.");
 
   beginCommand(block, command, addr, static_cast<u32>(length), static_cast<u32>(offset), callback);
-  s_worker.enqueue(block, handle);
+  s_worker.enqueue(block, handle, prio);
   return TRUE;
 }
 
@@ -749,14 +757,13 @@ int DVDReadAbsAsyncPrio(DVDCommandBlock* block, void* addr, s32 length, s32 offs
 
 static int DVDSeekAbsAsyncPrioInternal(DVDCommandBlock* block, s32 offset, DVDCBCallback callback, s32 prio,
                                      CommandDataBase* handle) {
-  (void)prio;
   ASSERTMSGLINE(0x7AA, block, "DVDSeekAbs(): null pointer is specified to command block address.");
   ASSERTMSGLINE(0x7AC, !(offset & (4 - 1)), "DVDSeekAbs(): offset must be a multiple of 4.");
   ASSERTMSGLINE(0x7B3, isCommandBlockIdle(block),
                 "DVDSeekAbs(): command block is used for processing previous request.");
 
   beginCommand(block, DVD_COMMAND_SEEK, nullptr, 0, static_cast<u32>(offset), callback);
-  s_worker.enqueue(block, handle);
+  s_worker.enqueue(block, handle, prio);
   return TRUE;
 }
 

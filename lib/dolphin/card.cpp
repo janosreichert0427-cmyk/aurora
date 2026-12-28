@@ -465,8 +465,9 @@ s32 CARDCreate(const s32 chan, const char* fileName, const u32 size, CARDFileInf
   if (res == aurora::card::ECardResult::READY) {
     CopyKabuFileHandleToDolphin(chan, handle, fileInfo);
     res = card->commit();
+    Log.info("CARDCreate {} ({} blocks) -> {}", fileName, size, static_cast<s32>(res));
   } else
-    Log.error("Failed to create file: {}", fileName);
+    Log.error("Failed to create file: {} ({})", fileName, static_cast<s32>(res));
 
   return static_cast<s32>(res);
 }
@@ -910,9 +911,10 @@ s32 CARDWrite(const CARDFileInfo* fileInfo, const void* addr, const s32 length, 
   auto res = card->fileWrite(handle, addr, length);
 
   if (res != aurora::card::ECardResult::READY) {
-    Log.error("Failed to write {} bytes to card", length);
+    Log.error("Failed to write {} bytes to card: {}", length, static_cast<s32>(res));
   } else {
     res = card->commit();
+    Log.info("CARDWrite {} bytes at {} -> {}", length, offset, static_cast<s32>(res));
   }
 
   return static_cast<s32>(res);

@@ -580,7 +580,12 @@ bool push_custom_event(CustomEvent eventType) {
 }
 
 void set_title(const char* title) {
+#ifdef __XSDK__
+  // No SDL video window on the Xbox to title.
+  (void)title;
+#else
   TRY_WARN(SDL_SetWindowTitle(g_window, title), "Failed to set window title: {}", SDL_GetError());
+#endif
 }
 
 void set_fullscreen(bool fullscreen) {

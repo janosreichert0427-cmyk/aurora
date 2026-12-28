@@ -110,12 +110,15 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
   log_memory_step("gfx");
   gx::fifo::init();
   log_memory_step("the FIFO");
+#ifndef __XSDK__
   imgui::create_context();
   log_memory_step("ImGui's context");
+#endif
 #endif
   const auto size = window::get_window_size();
   Log.info("Using framebuffer size {}x{} scale {}", size.fb_width, size.fb_height, size.scale);
 #ifdef AURORA_ENABLE_GX
+#ifndef __XSDK__
   if (g_config.imGuiInitCallback != nullptr) {
     g_config.imGuiInitCallback(&size);
   }
@@ -123,8 +126,9 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
   imgui::initialize();
   log_memory_step("ImGui");
 #endif
+#endif
 
-#ifdef AURORA_ENABLE_RMLUI
+#if defined(AURORA_ENABLE_RMLUI) && !defined(__XSDK__)
   rmlui::initialize(size);
   log_memory_step("RmlUi");
 #endif
@@ -144,10 +148,12 @@ void shutdown() noexcept {
 #ifdef AURORA_ENABLE_GX
   gx::fifo::shutdown();
   gfx::render_worker::synchronize();
+#ifndef __XSDK__
 #ifdef AURORA_ENABLE_RMLUI
   rmlui::shutdown();
 #endif
   imgui::shutdown();
+#endif
   gfx::shutdown();
   gfx::backend::shutdown();
 #endif
@@ -181,7 +187,9 @@ bool begin_frame() noexcept {
     return false;
   }
 
+#ifndef __XSDK__
   imgui::new_frame(window::get_window_size());
+#endif
   const auto slot = gfx::begin_frame();
   if (!slot) {
     return false;
@@ -202,7 +210,11 @@ uint64_t g_lastFrameEnd = 0;
 void end_frame() noexcept {
   ZoneScoped;
 #ifdef AURORA_ENABLE_GX
+#ifdef __XSDK__
+  imgui::DrawData imguiDrawData;
+#else
   auto imguiDrawData = imgui::freeze();
+#endif
   std::string capturePath = std::move(capture::g_requestPath);
   capture::g_requestPath.clear();
 
